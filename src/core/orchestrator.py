@@ -5,8 +5,11 @@ import time
 import random
 import math
 import traceback
+from contextlib import suppress
 from copy import copy
 from datetime import datetime, timezone, timedelta
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import List, Callable, Optional, Dict
 
 from src.core.config import Config, _as_bool
@@ -120,11 +123,24 @@ class Orchestrator:
         return cache
 
     def save_cache(self, cache: Dict[str, dict]):
+        pending = None
         try:
-            with open(Config.CACHE_FILE, "w", encoding="utf-8") as f:
+            destination = Path(Config.CACHE_FILE).resolve()
+            with NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=destination.parent,
+                prefix=f".{destination.name}.", delete=False,
+            ) as f:
+                pending = Path(f.name)
                 json.dump(cache, f, ensure_ascii=False)
+                f.flush()
+                os.fsync(f.fileno())
+            pending.replace(destination)
         except Exception as e:
             self._emit("cache_error", msg=f"Failed to save cache: {e}")
+        finally:
+            if pending is not None:
+                with suppress(OSError):
+                    pending.unlink(missing_ok=True)
 
     def write_csv(self, ideas: List[ProjectIdea]):
         fields = [
