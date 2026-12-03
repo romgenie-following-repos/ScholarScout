@@ -136,10 +136,10 @@ class DBLPFetcher(BaseFetcher):
         year = info.get("year", "")
         pub_date = f"{year}-01-01" if year else ""
 
-        # Filter by date range
+        # DBLP provides a publication year, so both year bounds are inclusive.
         if year:
             try:
-                if int(year) < self.start_date.year:
+                if not self.start_date.year <= int(year) <= self.end_date.year:
                     return None
             except (ValueError, TypeError):
                 pass
