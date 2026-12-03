@@ -216,10 +216,12 @@ class Orchestrator:
         base_ideas_per_cat = Config.get_ideas_per_category()
         papers_per_cat = max(7, min(30, base_ideas_per_cat * 3))  # 3 papers per idea, capped 7-30
         
-        self._emit("phase", phase=1, 
+        date_from = Config.START_DATE.date().isoformat()
+        date_to = Config.END_DATE.date().isoformat()
+        self._emit("phase", phase=1,
              msg=f"Fetching ~{papers_per_cat} papers/category for ~{base_ideas_per_cat} ideas/category...",
-             date_from=Config.START_DATE.strftime("%Y-%m-%d"), 
-             date_to=Config.END_DATE.strftime("%Y-%m-%d"),
+             date_from=date_from,
+             date_to=date_to,
              cached=cached_total)
         
         seen_paper_titles = set()  # Deduplicate across sources
@@ -245,18 +247,22 @@ class Orchestrator:
             # use them instead of fetching (avoids rate limits on repeated runs)
             cached_for_cat = []
             for v in cache.values():
-                if v.get("category") == cat:
-                    cached_for_cat.append(Paper(
-                        id=v.get("id", ""),
-                        title=v.get("title", ""),
-                        category=v.get("category", cat),
-                        authors=v.get("authors", ""),
-                        abstract=v.get("abstract", ""),
-                        link=v.get("link", ""),
-                        submitted_date=v.get("submitted", ""),
-                        source=v.get("source", "cache"),
-                        citations=v.get("citations", 0),
-                    ))
+                if v.get("category") != cat:
+                    continue
+                submitted = v.get("submitted", "")
+                if isinstance(submitted, str) and submitted and not (date_from <= submitted[:10] <= date_to):
+                    continue
+                cached_for_cat.append(Paper(
+                    id=v.get("id", ""),
+                    title=v.get("title", ""),
+                    category=cat,
+                    authors=v.get("authors", ""),
+                    abstract=v.get("abstract", ""),
+                    link=v.get("link", ""),
+                    submitted_date=submitted,
+                    source=v.get("source", "cache"),
+                    citations=v.get("citations", 0),
+                ))
             if len(cached_for_cat) >= papers_per_cat and not self.force_refresh:
                 # ── Paper freshness: prioritize least-used papers ──
                 # Each paper tracks _used_count in cache. Sort by usage (ascending)
