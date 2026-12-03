@@ -345,9 +345,7 @@ class TestNoveltyCheckerIntegration(unittest.TestCase):
         result = self.checker.check("Completely Novel Research Topic")
         
         # Verify
-        self.assertEqual(result["status"], "novel")
-        self.assertEqual(len(result["papers"]), 0)
-        self.assertEqual(result["max_similarity"], 0.0)
+        self.assertEqual(result, {"status": "novel", "papers": [], "max_similarity": 0.0, "method": "jaccard"})
     
     @patch('urllib.request.urlopen')
     def test_check_fallback_to_arxiv(self, mock_urlopen):
@@ -380,11 +378,9 @@ class TestNoveltyCheckerIntegration(unittest.TestCase):
         self.assertEqual(mock_urlopen.call_count, 2)
     
     def test_check_raises_error_for_empty_title(self):
-        """Test that check raises ValueError for empty title."""
-        with self.assertRaises(ValueError) as context:
-            self.checker.check("")
-        
-        self.assertIn("cannot be empty", str(context.exception))
+        for title in ("", "   "):
+            with self.subTest(title=title), self.assertRaisesRegex(ValueError, "cannot be empty"):
+                self.checker.check(title)
 
 
 if __name__ == '__main__':
