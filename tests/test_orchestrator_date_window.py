@@ -8,7 +8,7 @@ from src.core import orchestrator
 from src.core.config import Config
 
 
-def test_widening_an_exhausted_category_keeps_the_next_category_window(
+def test_category_fetches_keep_their_requested_windows(
     tmp_path, monkeypatch, mock_llm_client,
 ):
     start = datetime(2025, 2, 15, tzinfo=timezone.utc)
@@ -21,14 +21,29 @@ def test_widening_an_exhausted_category_keeps_the_next_category_window(
     monkeypatch.setattr(Config, "CACHE_FILE", cache_file)
     monkeypatch.setattr(Config, "DATA_DIR", tmp_path)
     monkeypatch.setattr(Config, "PROGRESS_FILE", tmp_path / "progress.jsonl")
+    monkeypatch.setattr(Config, "OUTPUT_CSV", tmp_path / "ideas.csv")
+    monkeypatch.setattr(Config, "SNAPSHOT_FILE", tmp_path / "snapshot.json")
     monkeypatch.setattr(Config, "get_ideas_per_category", staticmethod(lambda: 1))
     monkeypatch.setenv("SCOUT_FORCE_REFRESH", "0")
     monkeypatch.setattr(orchestrator, "LLMClient", lambda **_options: mock_llm_client)
     monkeypatch.setattr(orchestrator.time, "sleep", lambda _seconds: None)
-    cache_file.write_text(json.dumps({
-        str(i): {"id": str(i), "title": f"Paper {i}", "category": "cs.SE", "_used_count": 2}
+    exhausted = {
+        str(i): {
+            "id": str(i), "title": f"Paper {i}", "category": "cs.SE", "_used_count": 2,
+            "submitted": start.date().isoformat() if i < 3 else end.date().isoformat(),
+        }
         for i in range(7)
-    }))
+    }
+    outside_window = {
+        f"{label}-{i}": {
+            "id": f"{label}-{i}", "title": f"Paper {label} {i}", "category": "cs.PL",
+            "submitted": submitted, "_used_count": 0,
+        }
+        for label, submitted in (("before", "2025-02-14"), ("after", "2025-03-01"))
+        for i in range(7)
+    }
+    cache = exhausted | outside_window
+    cache_file.write_text(json.dumps(cache), encoding="utf-8")
 
     queries = []
 
@@ -46,3 +61,4 @@ def test_widening_an_exhausted_category_keeps_the_next_category_window(
         "cat:cs.PL AND submittedDate:[202502150000 TO 202502282359]",
     ]
     assert pipeline.all_fetchers["arXiv"].start_date == start
+    assert json.loads(cache_file.read_text(encoding="utf-8")) == cache
