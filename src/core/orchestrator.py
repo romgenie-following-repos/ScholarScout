@@ -5,6 +5,7 @@ import time
 import random
 import math
 import traceback
+from copy import copy
 from datetime import datetime, timezone, timedelta
 from typing import List, Callable, Optional, Dict
 
@@ -301,6 +302,7 @@ class Orchestrator:
             # If papers were exhausted, widen date range for fresh fetch
             if _cat_exhausted:
                 wider_start = Config.START_DATE - timedelta(days=14)
+                cat_fetchers = [(name, copy(fetcher)) for name, fetcher in cat_fetchers]
                 for _, fetcher in cat_fetchers:
                     fetcher.start_date = wider_start
                 self._emit("date_widen", cat=cat,
