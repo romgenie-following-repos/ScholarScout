@@ -31,8 +31,10 @@ class ArxivFetcher(BaseFetcher):
             
     def fetch_papers(self, category: str, max_results: int = 50) -> List[Paper]:
         """Mengambil data paper dari API arXiv menggunakan urllib (tanpa library tambahan)."""
+        start = self.start_date.astimezone(timezone.utc)
+        end = self.end_date.astimezone(timezone.utc)
         params = urllib.parse.urlencode({
-            "search_query": f"cat:{category}",
+            "search_query": f"cat:{category} AND submittedDate:[{start:%Y%m%d%H%M} TO {end:%Y%m%d%H%M}]",
             "sortBy": "submittedDate",
             "sortOrder": "descending",
             "max_results": max_results,
@@ -88,6 +90,7 @@ class ArxivFetcher(BaseFetcher):
                 if pub_el is None: continue
                 
                 pub_dt = datetime.fromisoformat(pub_el.text.replace("Z", "+00:00"))
+                # arXiv's query only specifies the range to the minute.
                 if pub_dt < self.start_date or pub_dt > self.end_date: 
                     continue
 
